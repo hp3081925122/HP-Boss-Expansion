@@ -61,6 +61,7 @@ repositories {
 dependencies {
     minecraft "net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}"
     implementation fg.deobf("curse.maven:geckolib-388172:7025129")
+    implementation "org.hp.hpslib:hpslib:${project.hpslib_version}"
     implementation fg.deobf("curse.maven:jei-238222:8778011")
     if (!gradle.startParameter.taskNames.any { it.toLowerCase().contains('server') }) {
         implementation fg.deobf("curse.maven:just-enough-characters-250702:8771525")
@@ -82,7 +83,8 @@ tasks.named('processResources', ProcessResources).configure {
             mod_license: project.mod_license,
             mod_version: project.mod_version,
             mod_authors: project.mod_authors,
-            mod_description: utf8ModProperties.getProperty('mod_description', project.mod_description)
+            mod_description: utf8ModProperties.getProperty('mod_description', project.mod_description),
+            hpslib_version_range: project.hpslib_version_range
     ]
     inputs.properties replaceProperties
 
