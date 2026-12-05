@@ -70,6 +70,7 @@ dependencies {
 }
 
 tasks.named('processResources', ProcessResources).configure {
+    filteringCharset = 'UTF-8'
     def utf8ModProperties = new Properties()
     project.file('gradle.properties').withReader('UTF-8') { utf8ModProperties.load(it) }
     def replaceProperties = [
