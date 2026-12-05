@@ -2,9 +2,9 @@ package com.hp.bossexpansion.cindermaw.client;
 
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import org.hp.hpslib.render.vfx.HpsVfxRenderTypes;
 import com.hp.bossexpansion.BossExpansion;
 import com.hp.bossexpansion.cindermaw.entity.CindermawAttack;
 import com.hp.bossexpansion.cindermaw.entity.CindermawEntity;
@@ -16,7 +16,7 @@ import com.geckolib.renderer.layer.GeoRenderLayer;
 
 public final class Phase2GlowLayer extends GeoRenderLayer<CindermawEntity, Void, CindermawRenderState> {
     private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(BossExpansion.MOD_ID, "textures/entity/cindermaw_phase2.png");
-    private static final RenderType GLOW = RenderTypes.eyes(TEXTURE);
+    private static final RenderType GLOW = HpsVfxRenderTypes.legacyEyes(TEXTURE);
 
     public Phase2GlowLayer(GeoRenderer<CindermawEntity, Void, CindermawRenderState> renderer) {
         super(renderer);

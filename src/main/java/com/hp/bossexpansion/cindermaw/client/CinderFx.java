@@ -5,63 +5,28 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.neoforge.client.event.ViewportEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.bus.api.SubscribeEvent;
-import com.hp.bossexpansion.BossExpansion;
 import com.hp.bossexpansion.cindermaw.CindermawParticles;
 import com.hp.bossexpansion.cindermaw.entity.CindermawAttack;
 import com.hp.bossexpansion.cindermaw.entity.CindermawEntity;
 import com.hp.bossexpansion.cindermaw.entity.LavaBomb;
 import com.hp.bossexpansion.cindermaw.entity.MagmaEffect;
+import org.hp.hpslib.camera.HpsCameraShake;
 
 // 客户端粒子与镜头震动：由实体客户端刻驱动，与服务端技能时间线同刻。
 public final class CinderFx {
-    private static float shake;
-    private static float shakeTime;
-
     private CinderFx() {
     }
 
     // ===== 镜头震动 =====
 
-    // 按距离衰减叠加震动强度
+    // 按距离衰减委托 HPSlib 全局镜头震动引擎处理，自动参与多模组能量融合与全局配置控制
     public static void shake(Vec3 at, float strength, float radius) {
-        Player player = Minecraft.getInstance().player;
-        if (player == null) {
+        if (at == null || strength <= 0.0F || radius <= 0.0F) {
             return;
         }
-        double distance = player.position().distanceTo(at);
-        if (distance > radius) {
-            return;
-        }
-        float amount = strength * (float) (1.0 - distance / radius);
-        shake = Math.min(2.5F, Math.max(shake, amount));
-    }
-
-    @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
-        if (shake > 0) {
-            shake *= 0.82F;
-            shakeTime += 1;
-            if (shake < 0.02F) {
-                shake = 0;
-            }
-        }
-    }
-
-    @SubscribeEvent
-    public static void onCamera(ViewportEvent.ComputeCameraAngles event) {
-        if (shake <= 0) {
-            return;
-        }
-        float t = (float) (shakeTime + event.getPartialTick()) * 2.3F;
-        event.setPitch(event.getPitch() + Mth.sin(t * 1.7F) * shake * 1.6F);
-        event.setYaw(event.getYaw() + Mth.sin(t * 1.3F + 1.1F) * shake * 1.2F);
-        event.setRoll(event.getRoll() + Mth.sin(t * 2.1F + 2.3F) * shake * 1.4F);
+        float trauma = Mth.clamp(strength * 0.75F, 0.0F, 1.0F);
+        HpsCameraShake.shakeAt(at, radius, trauma);
     }
 
     // ===== 粒子工具 =====

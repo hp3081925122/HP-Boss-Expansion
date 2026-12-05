@@ -1,47 +1,33 @@
 package com.hp.bossexpansion.cindermaw.client;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.ColorTargetState;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 import com.hp.bossexpansion.BossExpansion;
+import org.hp.hpslib.render.vfx.HpsVfxGeometry;
+import org.hp.hpslib.render.vfx.HpsVfxRenderTypes;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3fc;
 
 import java.util.function.BiConsumer;
-import java.util.function.Function;
 
 public final class VfxDraw {
     public static final Identifier ATLAS = Identifier.fromNamespaceAndPath(BossExpansion.MOD_ID, "textures/effect/vfx.png");
     public static final Identifier FLAME_SCROLL = Identifier.fromNamespaceAndPath(BossExpansion.MOD_ID, "textures/effect/flame_scroll.png");
-    public static final RenderPipeline ADDITIVE = RenderPipelines.EYES.toBuilder()
-            .withLocation(Identifier.fromNamespaceAndPath(BossExpansion.MOD_ID, "pipeline/additive_glow"))
-            .withColorTargetState(new ColorTargetState(BlendFunction.ADDITIVE))
-            .withCull(false)
-            .build();
-    private static final Function<Identifier, RenderType> ADDITIVE_TYPE = Util.memoize(texture -> RenderType.create(
-            "cindermaw_additive",
-            RenderSetup.builder(ADDITIVE).withTexture("Sampler0", texture).sortOnUpload().createRenderSetup()));
-    public static final RenderType GLOW = ADDITIVE_TYPE.apply(ATLAS);
-    public static final RenderType SOFT = RenderTypes.entityTranslucentEmissive(ATLAS);
-    public static final RenderType FLAME = ADDITIVE_TYPE.apply(FLAME_SCROLL);
-    public static final RenderType MOLTEN = ADDITIVE_TYPE.apply(Identifier.fromNamespaceAndPath(BossExpansion.MOD_ID, "textures/effect/lava_molten.png"));
-    public static final RenderType CRUST = ADDITIVE_TYPE.apply(Identifier.fromNamespaceAndPath(BossExpansion.MOD_ID, "textures/effect/lava_crust.png"));
+    public static final RenderType GLOW = HpsVfxRenderTypes.additiveGlow(ATLAS);
+    public static final RenderType SOFT = HpsVfxRenderTypes.translucentEmissive(ATLAS);
+    public static final RenderType FLAME = HpsVfxRenderTypes.additiveGlow(FLAME_SCROLL);
+    public static final RenderType MOLTEN = HpsVfxRenderTypes.additiveGlow(Identifier.fromNamespaceAndPath(BossExpansion.MOD_ID, "textures/effect/lava_molten.png"));
+    public static final RenderType CRUST = HpsVfxRenderTypes.additiveGlow(Identifier.fromNamespaceAndPath(BossExpansion.MOD_ID, "textures/effect/lava_crust.png"));
 
     public static final float[] CRACK = region(0, 0, 64, 8);
     public static final float[] RING = region(64, 0, 128, 8);
@@ -59,7 +45,7 @@ public final class VfxDraw {
     }
 
     public static void submit(SubmitNodeCollector collector, PoseStack pose, RenderType type, BiConsumer<PoseStack, VertexConsumer> draw) {
-        collector.submitCustomGeometry(pose, type, (captured, consumer) -> {
+        HpsVfxRenderTypes.submit(collector, pose, type, (captured, consumer) -> {
             PoseStack local = new PoseStack();
             local.last().set(captured);
             draw.accept(local, consumer);
@@ -71,51 +57,31 @@ public final class VfxDraw {
     }
 
     public static void vertex(VertexConsumer out, Matrix4f matrix, Matrix3f normal, Vec3 p, float u, float v, int rgb, float alpha) {
-        float k = Math.max(0, Math.min(1, alpha));
-        int a = (int) (255 * k);
         out.addVertex(matrix, (float) p.x, (float) p.y, (float) p.z)
-                .setColor((int) (((rgb >> 16) & 255) * k), (int) (((rgb >> 8) & 255) * k), (int) ((rgb & 255) * k), a)
-                .setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0)
+                .setColor(HpsVfxGeometry.argb(rgb, alpha))
+                .setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(HpsVfxGeometry.FULL_BRIGHT)
                 .setNormal(0, 1, 0);
     }
 
     public static void quad(VertexConsumer out, PoseStack pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                             float u0, float v0, float u1, float v1, int rgb, float alpha) {
-        Matrix4f m = pose.last().pose();
-        Matrix3f n = pose.last().normal();
-        vertex(out, m, n, a, u0, v0, rgb, alpha);
-        vertex(out, m, n, b, u1, v0, rgb, alpha);
-        vertex(out, m, n, c, u1, v1, rgb, alpha);
-        vertex(out, m, n, d, u0, v1, rgb, alpha);
+        HpsVfxGeometry.texturedQuad(out, pose.last(), a, b, c, d, u0, v0, u1, v1, HpsVfxGeometry.argb(rgb, alpha), false);
     }
 
     public static void quad2(VertexConsumer out, PoseStack pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                              float u0, float v0, float u1, float v1, int rgb, float alpha) {
-        quad(out, pose, a, b, c, d, u0, v0, u1, v1, rgb, alpha);
-        quad(out, pose, b, a, d, c, u1, v0, u0, v1, rgb, alpha);
+        HpsVfxGeometry.texturedQuad(out, pose.last(), a, b, c, d, u0, v0, u1, v1, HpsVfxGeometry.argb(rgb, alpha), true);
     }
 
     public static void quadGrad2(VertexConsumer out, PoseStack pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                                  float u0, float v0, float u1, float v1,
                                  int rgbTop, float alphaTop, int rgbBot, float alphaBot) {
-        Matrix4f m = pose.last().pose();
-        Matrix3f n = pose.last().normal();
-        vertex(out, m, n, a, u0, v0, rgbTop, alphaTop);
-        vertex(out, m, n, b, u1, v0, rgbTop, alphaTop);
-        vertex(out, m, n, c, u1, v1, rgbBot, alphaBot);
-        vertex(out, m, n, d, u0, v1, rgbBot, alphaBot);
-        vertex(out, m, n, b, u1, v0, rgbTop, alphaTop);
-        vertex(out, m, n, a, u0, v0, rgbTop, alphaTop);
-        vertex(out, m, n, d, u0, v1, rgbBot, alphaBot);
-        vertex(out, m, n, c, u1, v1, rgbBot, alphaBot);
+        HpsVfxGeometry.texturedGradientQuad(out, pose.last(), a, b, c, d, u0, v0, u1, v1,
+                HpsVfxGeometry.argb(rgbTop, alphaTop), HpsVfxGeometry.argb(rgbBot, alphaBot), true);
     }
 
     public static void flat(VertexConsumer out, PoseStack pose, Vec3 center, double radius, float[] r, int rgb, float alpha) {
-        Vec3 a = center.add(-radius, 0, -radius);
-        Vec3 b = center.add(radius, 0, -radius);
-        Vec3 c = center.add(radius, 0, radius);
-        Vec3 d = center.add(-radius, 0, radius);
-        quad2(out, pose, a, b, c, d, r[0], r[1], r[2], r[3], rgb, alpha);
+        HpsVfxGeometry.texturedGroundQuad(out, pose.last(), center, radius, r[0], r[1], r[2], r[3], HpsVfxGeometry.argb(rgb, alpha));
     }
 
     public static void flat(MultiBufferSource buffers, RenderType type, PoseStack pose, Vec3 center, double radius, float[] r, int rgb, float alpha) {

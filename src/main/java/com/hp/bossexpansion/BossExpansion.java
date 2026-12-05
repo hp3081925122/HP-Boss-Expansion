@@ -2,7 +2,6 @@ package com.hp.bossexpansion;
 
 import com.hp.bossexpansion.cindermaw.CindermawParticles;
 import com.hp.bossexpansion.cindermaw.CindermawRegistry;
-import com.hp.bossexpansion.cindermaw.client.CinderFx;
 import com.hp.bossexpansion.cindermaw.client.CindermawClientEvents;
 import com.hp.bossexpansion.cindermaw.client.PauldronClientController;
 import com.hp.bossexpansion.cindermaw.entity.CindermawEntity;
@@ -97,7 +96,6 @@ public final class BossExpansion {
             modEventBus.register(CindermawClientEvents.class);
             modEventBus.register(ZephyrarchClientEvents.class);
             modEventBus.register(GildedTyrantClientEvents.class);
-            NeoForge.EVENT_BUS.register(CinderFx.class);
             NeoForge.EVENT_BUS.register(PauldronClientController.class);
         }
     }

@@ -10,13 +10,13 @@ import com.hp.bossexpansion.gildedtyrant.entity.GildedTyrantAttack;
 import com.hp.bossexpansion.gildedtyrant.entity.GildedTyrantEntity;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import org.hp.hpslib.render.vfx.HpsVfxRenderTypes;
 
 // 鎏金暴君二阶段与超载脉动发光层
 public final class GildedPhase2GlowLayer extends GeoRenderLayer<GildedTyrantEntity, Void, GildedTyrantRenderState> {
-    private static final RenderType OVERDRIVE_GLOW = RenderTypes.eyes(
+    private static final RenderType OVERDRIVE_GLOW = HpsVfxRenderTypes.legacyEyes(
             Identifier.fromNamespaceAndPath(BossExpansion.MOD_ID, "textures/entity/gilded_tyrant_glowmask.png")
     );
 
