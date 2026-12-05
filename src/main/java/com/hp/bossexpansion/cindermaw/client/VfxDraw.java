@@ -11,6 +11,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import com.hp.bossexpansion.BossExpansion;
+import org.hp.hpslib.render.vfx.HpsVfxGeometry;
+import org.hp.hpslib.render.vfx.HpsVfxRenderTypes;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -19,12 +21,12 @@ import org.joml.Vector3f;
 public final class VfxDraw {
     public static final ResourceLocation ATLAS = ResourceLocation.fromNamespaceAndPath(BossExpansion.MOD_ID, "textures/effect/vfx.png");
     public static final ResourceLocation FLAME_SCROLL = ResourceLocation.fromNamespaceAndPath(BossExpansion.MOD_ID, "textures/effect/flame_scroll.png");
-    public static final RenderType GLOW = RenderType.eyes(ATLAS);
-    public static final RenderType SOFT = RenderType.entityTranslucentEmissive(ATLAS);
-    public static final RenderType FLAME = RenderType.eyes(FLAME_SCROLL);
+    public static final RenderType GLOW = HpsVfxRenderTypes.additiveGlow(ATLAS);
+    public static final RenderType SOFT = HpsVfxRenderTypes.translucentEmissive(ATLAS);
+    public static final RenderType FLAME = HpsVfxRenderTypes.additiveGlow(FLAME_SCROLL);
     // 熔岩池两张可平铺贴图：流动熔浆与冷却裂缝
-    public static final RenderType MOLTEN = RenderType.eyes(ResourceLocation.fromNamespaceAndPath(BossExpansion.MOD_ID, "textures/effect/lava_molten.png"));
-    public static final RenderType CRUST = RenderType.eyes(ResourceLocation.fromNamespaceAndPath(BossExpansion.MOD_ID, "textures/effect/lava_crust.png"));
+    public static final RenderType MOLTEN = HpsVfxRenderTypes.additiveGlow(ResourceLocation.fromNamespaceAndPath(BossExpansion.MOD_ID, "textures/effect/lava_molten.png"));
+    public static final RenderType CRUST = HpsVfxRenderTypes.additiveGlow(ResourceLocation.fromNamespaceAndPath(BossExpansion.MOD_ID, "textures/effect/lava_crust.png"));
 
     // 图集分区（128×128 像素）
     public static final float[] CRACK = region(0, 0, 64, 8);
@@ -48,75 +50,47 @@ public final class VfxDraw {
         return new float[]{x0 / 128F, y0 / 128F, x1 / 128F, y1 / 128F};
     }
 
-    // 单个顶点：全亮光照；叠加混合不读透明度，所以颜色预乘透明度来实现渐隐
+    // 单个顶点：全亮光照，配合 SRC_ALPHA/ONE 加法与全亮半透明层直接使用原始 RGB + alpha
     public static void vertex(VertexConsumer out, Matrix4f matrix, Matrix3f normal, Vec3 p, float u, float v, int rgb, float alpha) {
-        float k = Math.max(0, Math.min(1, alpha));
-        int a = (int) (255 * k);
         out.addVertex(matrix, (float) p.x, (float) p.y, (float) p.z)
-                .setColor((int) (((rgb >> 16) & 255) * k), (int) (((rgb >> 8) & 255) * k), (int) ((rgb & 255) * k), a)
-                .setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0)
+                .setColor(HpsVfxGeometry.argb(rgb, alpha))
+                .setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(HpsVfxGeometry.FULL_BRIGHT)
                 .setNormal(0, 1, 0);
     }
 
     // 四边形：a-b 为 v0 边，d-c 为 v1 边
     public static void quad(VertexConsumer out, PoseStack pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                             float u0, float v0, float u1, float v1, int rgb, float alpha) {
-        Matrix4f m = pose.last().pose();
-        Matrix3f n = pose.last().normal();
-        vertex(out, m, n, a, u0, v0, rgb, alpha);
-        vertex(out, m, n, b, u1, v0, rgb, alpha);
-        vertex(out, m, n, c, u1, v1, rgb, alpha);
-        vertex(out, m, n, d, u0, v1, rgb, alpha);
+        HpsVfxGeometry.texturedQuad(out, pose.last(), a, b, c, d, u0, v0, u1, v1, HpsVfxGeometry.argb(rgb, alpha), false);
     }
 
-    // 双面四边形：发光层不剔除背面时用于竖直面片
+    // 双面四边形：统一委托 HPSlib 几何工具
     public static void quad2(VertexConsumer out, PoseStack pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                              float u0, float v0, float u1, float v1, int rgb, float alpha) {
-        quad(out, pose, a, b, c, d, u0, v0, u1, v1, rgb, alpha);
-        quad(out, pose, b, a, d, c, u1, v0, u0, v1, rgb, alpha);
+        HpsVfxGeometry.texturedQuad(out, pose.last(), a, b, c, d, u0, v0, u1, v1, HpsVfxGeometry.argb(rgb, alpha), true);
     }
 
     // 支持上下边独立颜色与透明度的双面四边形，用于 3D 网格平滑羽化
     public static void quadGrad2(VertexConsumer out, PoseStack pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                                  float u0, float v0, float u1, float v1,
                                  int rgbTop, float alphaTop, int rgbBot, float alphaBot) {
-        Matrix4f m = pose.last().pose();
-        Matrix3f n = pose.last().normal();
-        vertex(out, m, n, a, u0, v0, rgbTop, alphaTop);
-        vertex(out, m, n, b, u1, v0, rgbTop, alphaTop);
-        vertex(out, m, n, c, u1, v1, rgbBot, alphaBot);
-        vertex(out, m, n, d, u0, v1, rgbBot, alphaBot);
-
-        vertex(out, m, n, b, u1, v0, rgbTop, alphaTop);
-        vertex(out, m, n, a, u0, v0, rgbTop, alphaTop);
-        vertex(out, m, n, d, u0, v1, rgbBot, alphaBot);
-        vertex(out, m, n, c, u1, v1, rgbBot, alphaBot);
+        HpsVfxGeometry.texturedGradientQuad(out, pose.last(), a, b, c, d, u0, v0, u1, v1,
+                HpsVfxGeometry.argb(rgbTop, alphaTop), HpsVfxGeometry.argb(rgbBot, alphaBot), true);
     }
 
     // 贴地水平方片：以中心为准的图集区域
     public static void flat(MultiBufferSource buffers, RenderType type, PoseStack pose, Vec3 center, double radius, float[] r, int rgb, float alpha) {
-        VertexConsumer out = buffers.getBuffer(type);
-        Vec3 a = center.add(-radius, 0, -radius);
-        Vec3 b = center.add(radius, 0, -radius);
-        Vec3 c = center.add(radius, 0, radius);
-        Vec3 d = center.add(-radius, 0, radius);
-        quad2(out, pose, a, b, c, d, r[0], r[1], r[2], r[3], rgb, alpha);
+        HpsVfxGeometry.texturedGroundQuad(buffers.getBuffer(type), pose.last(), center, radius,
+                r[0], r[1], r[2], r[3], HpsVfxGeometry.argb(rgb, alpha));
     }
 
     // 贴地圆环带：u 沿圆周重复图集区域，v 由外到内
     public static void ring(MultiBufferSource buffers, RenderType type, PoseStack pose, Vec3 center, double outer, double inner,
                             double lift, float[] r, int rgb, float alpha) {
-        VertexConsumer out = buffers.getBuffer(type);
         int segments = Math.max(20, (int) (outer * 12));
-        for (int i = 0; i < segments; i++) {
-            double a0 = i * Math.PI * 2 / segments;
-            double a1 = (i + 1) * Math.PI * 2 / segments;
-            Vec3 o0 = center.add(Math.cos(a0) * outer, 0, Math.sin(a0) * outer);
-            Vec3 o1 = center.add(Math.cos(a1) * outer, 0, Math.sin(a1) * outer);
-            Vec3 i1 = center.add(Math.cos(a1) * inner, lift, Math.sin(a1) * inner);
-            Vec3 i0 = center.add(Math.cos(a0) * inner, lift, Math.sin(a0) * inner);
-            quad2(out, pose, o0, o1, i1, i0, r[0], r[1], r[2], r[3], rgb, alpha);
-        }
+        int argb = HpsVfxGeometry.argb(rgb, alpha);
+        HpsVfxGeometry.texturedRing(buffers.getBuffer(type), pose.last(), center, inner, outer, lift,
+                segments, r[0], r[1], r[2], r[3], argb, argb);
     }
 
     // 立体弧形火浪墙：向外倾斜推进，分三层高度段并在顶端自然羽化消散

@@ -18,6 +18,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.hp.hpslib.render.vfx.HpsVfxGeometry;
+import org.hp.hpslib.render.vfx.HpsVfxRenderTypes;
 import org.joml.Quaternionf;
 
 import java.util.ArrayList;
@@ -44,39 +46,23 @@ public final class GildedTyrantVfx {
 
     public static RenderType additive(ResourceLocation texture) {
         if (texture.equals(RING)) {
-            return RenderType.eyes(RING_GLOW);
+            return HpsVfxRenderTypes.additiveGlow(RING_GLOW);
         }
         if (texture.equals(SLASH)) {
-            return RenderType.eyes(SLASH_GLOW);
+            return HpsVfxRenderTypes.additiveGlow(SLASH_GLOW);
         }
         if (texture.equals(ARC_STRIP)) {
-            return RenderType.eyes(ARC_STRIP_GLOW);
+            return HpsVfxRenderTypes.additiveGlow(ARC_STRIP_GLOW);
         }
         if (texture.equals(RIBBON)) {
-            return RenderType.eyes(RIBBON_GLOW);
+            return HpsVfxRenderTypes.additiveGlow(RIBBON_GLOW);
         }
-        return RenderType.eyes(texture);
-    }
-
-    private static void vtx(PoseStack.Pose pose, VertexConsumer vc, Vec3 p, float u, float v, float r, float g, float b, float a) {
-        vc.addVertex(pose, (float) p.x, (float) p.y, (float) p.z)
-                .setColor(Mth.clamp(r, 0.0F, 1.0F), Mth.clamp(g, 0.0F, 1.0F), Mth.clamp(b, 0.0F, 1.0F), Mth.clamp(a, 0.0F, 1.0F))
-                .setUv(u, v)
-                .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(LightTexture.FULL_BRIGHT)
-                .setNormal(pose, 0.0F, 1.0F, 0.0F);
+        return HpsVfxRenderTypes.additiveGlow(texture);
     }
 
     public static void quadTwoSided(PoseStack.Pose pose, VertexConsumer vc, Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                                     float u0, float v0, float u1, float v1, float r, float g, float bl, float alpha) {
-        vtx(pose, vc, a, u0, v0, r, g, bl, alpha);
-        vtx(pose, vc, b, u1, v0, r, g, bl, alpha);
-        vtx(pose, vc, c, u1, v1, r, g, bl, alpha);
-        vtx(pose, vc, d, u0, v1, r, g, bl, alpha);
-        vtx(pose, vc, d, u0, v1, r, g, bl, alpha);
-        vtx(pose, vc, c, u1, v1, r, g, bl, alpha);
-        vtx(pose, vc, b, u1, v0, r, g, bl, alpha);
-        vtx(pose, vc, a, u0, v0, r, g, bl, alpha);
+        HpsVfxGeometry.texturedQuad(vc, pose, a, b, c, d, u0, v0, u1, v1, HpsVfxGeometry.argb(r, g, bl, alpha), true);
     }
 
     public static void drawRoyalRing(PoseStack ps, MultiBufferSource buffers, double yOffset, float radius, float spinDeg,

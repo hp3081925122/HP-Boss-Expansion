@@ -20,6 +20,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.hp.hpslib.render.vfx.HpsVfxGeometry;
+import org.hp.hpslib.render.vfx.HpsVfxRenderTypes;
 import org.joml.Quaternionf;
 
 public final class ZephyrarchVfx {
@@ -39,28 +41,12 @@ public final class ZephyrarchVfx {
     }
 
     public static RenderType additive(ResourceLocation texture) {
-        return RenderType.eyes(texture);
-    }
-
-    private static void vertex(PoseStack.Pose pose, VertexConsumer vc, Vec3 p, float u, float v, float r, float g, float b, float a) {
-        vc.addVertex(pose, (float) p.x, (float) p.y, (float) p.z)
-                .setColor(Mth.clamp(r, 0.0F, 1.0F), Mth.clamp(g, 0.0F, 1.0F), Mth.clamp(b, 0.0F, 1.0F), Mth.clamp(a, 0.0F, 1.0F))
-                .setUv(u, v)
-                .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(LightTexture.FULL_BRIGHT)
-                .setNormal(pose, 0.0F, 1.0F, 0.0F);
+        return HpsVfxRenderTypes.additiveGlow(texture);
     }
 
     public static void quadTwoSided(PoseStack.Pose pose, VertexConsumer vc, Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                                     float u0, float v0, float u1, float v1, float r, float g, float bl, float alpha) {
-        vertex(pose, vc, a, u0, v0, r, g, bl, alpha);
-        vertex(pose, vc, b, u1, v0, r, g, bl, alpha);
-        vertex(pose, vc, c, u1, v1, r, g, bl, alpha);
-        vertex(pose, vc, d, u0, v1, r, g, bl, alpha);
-        vertex(pose, vc, d, u0, v1, r, g, bl, alpha);
-        vertex(pose, vc, c, u1, v1, r, g, bl, alpha);
-        vertex(pose, vc, b, u1, v0, r, g, bl, alpha);
-        vertex(pose, vc, a, u0, v0, r, g, bl, alpha);
+        HpsVfxGeometry.texturedQuad(vc, pose, a, b, c, d, u0, v0, u1, v1, HpsVfxGeometry.argb(r, g, bl, alpha), true);
     }
 
     public static void renderBossEffects(ZephyrarchEntity boss, float partialTick, PoseStack ps, MultiBufferSource buffers, Quaternionf cameraRot, Vec3 cameraPos) {
