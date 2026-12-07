@@ -417,7 +417,7 @@ public final class GauntletClientController {
     }
 
     @SubscribeEvent
-    public static void onRenderStage(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+    public static void onRenderStage(RenderLevelStageEvent.AfterTranslucentParticles event) {
         if (PLAYER_STATES.isEmpty() && WORLD_BURSTS.isEmpty()) {
             return;
         }

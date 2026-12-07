@@ -408,7 +408,7 @@ public final class GreataxeClientController {
     }
 
     @SubscribeEvent
-    public static void onRenderStage(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+    public static void onRenderStage(RenderLevelStageEvent.AfterTranslucentParticles event) {
         if (SPIN_STATES.isEmpty()) {
             return;
         }

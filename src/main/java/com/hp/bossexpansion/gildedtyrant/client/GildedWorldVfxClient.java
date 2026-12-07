@@ -223,7 +223,7 @@ public final class GildedWorldVfxClient {
     }
 
     @SubscribeEvent
-    public static void onRenderStage(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+    public static void onRenderStage(RenderLevelStageEvent.AfterTranslucentParticles event) {
         if (EFFECTS.isEmpty()) {
             return;
         }
