@@ -9,6 +9,10 @@ import com.hp.bossexpansion.cindermaw.item.CindermawArmorMaterial;
 import com.hp.bossexpansion.cindermaw.item.CindermawGearEvents;
 import com.hp.bossexpansion.cindermaw.network.PauldronNetwork;
 import com.hp.bossexpansion.config.BossExpansionConfig;
+import com.hp.bossexpansion.dunescorpion.client.DuneScorpionClientEvents;
+import com.hp.bossexpansion.dunescorpion.client.DuneScorpionVfx;
+import com.hp.bossexpansion.dunescorpion.entity.DuneScorpionEntity;
+import com.hp.bossexpansion.dunescorpion.registry.DuneScorpionRegistry;
 import com.hp.bossexpansion.event.BossCombatEvents;
 import com.hp.bossexpansion.gildedtyrant.client.GildedTyrantClientEvents;
 import com.hp.bossexpansion.gildedtyrant.entity.GildedObeliskEntity;
@@ -60,6 +64,7 @@ public final class BossExpansion {
                 output.accept(GildedTyrantRegistry.GILDED_CORE.get());
                 output.accept(GildedTyrantRegistry.GILDED_GREATAXE.get());
                 output.accept(GildedTyrantRegistry.GILDED_TYRANT_SPAWN_EGG.get());
+                output.accept(DuneScorpionRegistry.DUNE_SCORPION_SPAWN_EGG.get());
             })
             .build());
 
@@ -79,6 +84,9 @@ public final class BossExpansion {
         GildedTyrantRegistry.ITEMS.register(modEventBus);
         GildedTyrantSounds.SOUNDS.register(modEventBus);
 
+        DuneScorpionRegistry.ENTITIES.register(modEventBus);
+        DuneScorpionRegistry.ITEMS.register(modEventBus);
+
         TABS.register(modEventBus);
 
         modEventBus.addListener(this::registerAttributes);
@@ -96,7 +104,9 @@ public final class BossExpansion {
             modEventBus.register(CindermawClientEvents.class);
             modEventBus.register(ZephyrarchClientEvents.class);
             modEventBus.register(GildedTyrantClientEvents.class);
+            modEventBus.register(DuneScorpionClientEvents.class);
             NeoForge.EVENT_BUS.register(PauldronClientController.class);
+            NeoForge.EVENT_BUS.addListener(DuneScorpionVfx::renderWorldEffects);
         }
     }
 
@@ -105,6 +115,7 @@ public final class BossExpansion {
         event.put(ZephyrarchRegistry.ZEPHYRARCH.get(), ZephyrarchEntity.createAttributes().build());
         event.put(GildedTyrantRegistry.GILDED_TYRANT.get(), GildedTyrantEntity.createAttributes().build());
         event.put(GildedTyrantRegistry.GILDED_OBELISK.get(), GildedObeliskEntity.createAttributes().build());
+        event.put(DuneScorpionRegistry.DUNE_SCORPION.get(), DuneScorpionEntity.createAttributes().build());
     }
 
     private void fillCreativeTabs(BuildCreativeModeTabContentsEvent event) {
@@ -112,6 +123,7 @@ public final class BossExpansion {
             event.accept(CindermawRegistry.CINDERMAW_SPAWN_EGG.get());
             event.accept(ZephyrarchRegistry.ZEPHYRARCH_SPAWN_EGG.get());
             event.accept(GildedTyrantRegistry.GILDED_TYRANT_SPAWN_EGG.get());
+            event.accept(DuneScorpionRegistry.DUNE_SCORPION_SPAWN_EGG.get());
         } else if (event.getTabKey() == CreativeModeTabs.COMBAT) {
             event.accept(CindermawRegistry.CINDERMAW_CHESTPLATE.get());
             event.accept(ZephyrarchRegistry.SOVEREIGN_GAUNTLET.get());
