@@ -68,8 +68,5 @@
   "message.hp_boss_expansion.tyrant_summon_blocked": "上方空间不足，无法唤醒鎏金暴君",
   "message.hp_boss_expansion.tyrant_summoned": "金铁轰鸣，鎏金暴君已降临！",
   "subtitles.hp_boss_expansion.obelisk_hit": "贪婪金碑：受击共鸣",
-  "subtitles.hp_boss_expansion.obelisk_shatter": "贪婪金碑：崩碎",
-  "bossbar.hp_boss_expansion.dune_scorpion": "%s",
-  "entity.hp_boss_expansion.dune_scorpion": "沙渊巨蝎",
-  "item.hp_boss_expansion.dune_scorpion_spawn_egg": "沙渊巨蝎刷怪蛋"
+  "subtitles.hp_boss_expansion.obelisk_shatter": "贪婪金碑：崩碎"
 }

@@ -1,6 +1,5 @@
 package com.hp.bossexpansion.config;
 
-import com.hp.bossexpansion.dunescorpion.config.DuneScorpionConfig;
 import com.hp.bossexpansion.gildedtyrant.config.GildedTyrantConfig;
 import com.hp.bossexpansion.zephyrarch.config.ZephyrarchConfig;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -97,11 +96,6 @@ public final class BossExpansionConfig {
         builder.comment("鎏金暴君配置 / Gilded Tyrant settings")
                 .push("gildedTyrant");
         GildedTyrantConfig.register(builder);
-        builder.pop();
-
-        builder.comment("沙渊巨蝎配置 / Dune Scorpion settings")
-                .push("duneScorpion");
-        DuneScorpionConfig.register(builder);
         builder.pop();
 
         SPEC = builder.build();
