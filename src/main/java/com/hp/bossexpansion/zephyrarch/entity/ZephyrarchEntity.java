@@ -81,6 +81,10 @@ public final class ZephyrarchEntity extends Monster implements GeoEntity, Cricke
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String NBT_CONFIG_APPLIED = "ConfigAttributesApplied";
     private static final String NBT_PHASE2 = "Phase2Triggered";
+    private static final String NBT_COURT = "ZephyrCourtBound";
+    // 主场半径约二十三格，预留首领碰撞箱和外沿护栏的宽度。
+    private static final double COURT_RADIUS = 21.0D;
+    private Vec3 courtCenter;
     private static final double[] WIND_DASH_STEP_WEIGHTS = {0.26D, 0.22D, 0.18D, 0.14D, 0.10D, 0.06D, 0.04D};
 
     private static final EntityDataAccessor<Integer> DATA_ATTACK = SynchedEntityData.defineId(ZephyrarchEntity.class, EntityDataSerializers.INT);
@@ -187,13 +191,70 @@ public final class ZephyrarchEntity extends Monster implements GeoEntity, Cricke
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new CombatGoal());
-        this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.75D));
+        this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.75D) {
+            @Override
+            public boolean canUse() {
+                return courtCenter == null && super.canUse();
+            }
+        });
         this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 24.0F));
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
 
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
         this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false, this::isValidCricketTarget));
+    }
+
+    private boolean inCourt(LivingEntity target) {
+        return courtCenter == null || (target.getY() >= courtCenter.y - 1.0D
+                && target.getY() <= courtCenter.y + 24.0D
+                && horizontalDist(courtCenter, target.position()) <= 23.5D);
+    }
+
+    @Override
+    public boolean canAttack(LivingEntity target) {
+        return inCourt(target) && super.canAttack(target);
+    }
+
+    @Override
+    public void setTarget(LivingEntity target) {
+        super.setTarget(target != null && !inCourt(target) ? null : target);
+    }
+
+    // 普通寻路、击退、悬浮和技能位移共用边界，保留沿场边移动和竖直起落。
+    private Vec3 limitCourtPosition(Vec3 next) {
+        if (courtCenter == null) return next;
+        double distance = horizontalDist(courtCenter, next);
+        if (distance <= COURT_RADIUS) return next;
+        double scale = COURT_RADIUS / distance;
+        return new Vec3(courtCenter.x + (next.x - courtCenter.x) * scale, next.y,
+                courtCenter.z + (next.z - courtCenter.z) * scale);
+    }
+
+    @Override
+    public void move(MoverType type, Vec3 movement) {
+        if (courtCenter != null && !level().isClientSide) {
+            Vec3 next = position().add(movement);
+            Vec3 limited = limitCourtPosition(next);
+            if (limited != next) movement = limited.subtract(position());
+        }
+        super.move(type, movement);
+    }
+
+    private void guardCourt() {
+        if (getTarget() != null && !inCourt(getTarget())) {
+            setTarget(null);
+            getNavigation().stop();
+        }
+        // 传送或地板被破坏时才回收，不重置血量、阶段和冷却。
+        if (horizontalDist(courtCenter, position()) > COURT_RADIUS + 0.5D
+                || getY() < courtCenter.y - 2.0D || getY() > courtCenter.y + 24.0D) {
+            LOGGER.debug("Returning Zephyrarch {} from {} to court {}", getId(), position(), courtCenter);
+            getNavigation().stop();
+            teleportTo(courtCenter.x, courtCenter.y, courtCenter.z);
+            setDeltaMovement(Vec3.ZERO);
+            resetFallDistance();
+        }
     }
 
     private boolean isValidCricketTarget(LivingEntity candidate) {
@@ -444,6 +505,7 @@ public final class ZephyrarchEntity extends Monster implements GeoEntity, Cricke
 
     @Override
     public void tick() {
+        if (courtCenter != null && !level().isClientSide && isAlive()) guardCourt();
         boolean hovering = isPhase2();
         this.setNoGravity(hovering);
         super.tick();
@@ -478,6 +540,16 @@ public final class ZephyrarchEntity extends Monster implements GeoEntity, Cricke
 
         if (hovering && current != ZephyrarchAttack.WIND_DASH) {
             tickHover(current);
+        }
+        if (courtCenter != null && current == ZephyrarchAttack.NONE && getTarget() == null && isAlive()
+                && horizontalDist(position(), courtCenter) > 1.0D) {
+            if (hovering) {
+                Vec3 home = courtCenter.subtract(position());
+                Vec3 step = new Vec3(home.x, 0.0D, home.z).normalize().scale(getAttributeValue(Attributes.MOVEMENT_SPEED) * 0.7D);
+                setDeltaMovement(step.x, getDeltaMovement().y, step.z);
+            } else if (tickCount % 20 == 0) {
+                getNavigation().moveTo(courtCenter.x, courtCenter.y, courtCenter.z, 1.0D);
+            }
         }
 
         if (current != ZephyrarchAttack.NONE) {
@@ -769,7 +841,7 @@ public final class ZephyrarchEntity extends Monster implements GeoEntity, Cricke
                 if (flat.length() > 6.0D) {
                     flat = flat.normalize().scale(6.0D);
                 }
-                this.hammerTarget = new Vec3(getX() + flat.x, wanted.y, getZ() + flat.z);
+                this.hammerTarget = limitCourtPosition(new Vec3(getX() + flat.x, wanted.y, getZ() + flat.z));
                 setSkillVec(this.hammerTarget);
             }
             if (t >= 14) {
@@ -1115,7 +1187,7 @@ public final class ZephyrarchEntity extends Monster implements GeoEntity, Cricke
                 135.0D * sidePref, -135.0D * sidePref
         };
 
-        Vec3 bestVec = awayBase.scale(idealDash);
+        Vec3 bestVec = courtCenter == null ? awayBase.scale(idealDash) : Vec3.ZERO;
         double bestScore = -1.0E9D;
         double chosenAngle = 0.0D;
 
@@ -1156,6 +1228,7 @@ public final class ZephyrarchEntity extends Monster implements GeoEntity, Cricke
         double clear = 0.0D;
         for (double d = 0.75D; d <= maxDist + 0.35D; d += 0.75D) {
             double testD = Math.min(d, maxDist);
+            if (courtCenter != null && horizontalDist(courtCenter, position().add(dir.scale(testD))) > COURT_RADIUS) break;
             if (this.level().noCollision(this, baseBox.move(dir.scale(testD)))
                     || this.level().noCollision(this, baseBox.move(dir.x * testD, 0.75D, dir.z * testD))) {
                 clear = testD;
@@ -1249,11 +1322,24 @@ public final class ZephyrarchEntity extends Monster implements GeoEntity, Cricke
         super.addAdditionalSaveData(tag);
         tag.putBoolean(NBT_CONFIG_APPLIED, this.configAttributesApplied);
         tag.putBoolean(NBT_PHASE2, this.phase2Triggered);
+        if (courtCenter != null) {
+            tag.putBoolean(NBT_COURT, true);
+            tag.putDouble("CourtX", courtCenter.x);
+            tag.putDouble("CourtY", courtCenter.y);
+            tag.putDouble("CourtZ", courtCenter.z);
+        }
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        // 模板只写绑定标记，首次生成时使用旋转、抬升后的实际出生点。
+        courtCenter = null;
+        if (tag.getBoolean(NBT_COURT)) {
+            courtCenter = tag.contains("CourtX") && tag.contains("CourtY") && tag.contains("CourtZ")
+                    ? new Vec3(tag.getDouble("CourtX"), tag.getDouble("CourtY"), tag.getDouble("CourtZ"))
+                    : position();
+        }
         this.configAttributesApplied = tag.getBoolean(NBT_CONFIG_APPLIED);
         this.phase2Triggered = tag.getBoolean(NBT_PHASE2);
         this.entityData.set(DATA_PHASE2, this.phase2Triggered);

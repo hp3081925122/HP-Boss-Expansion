@@ -7,7 +7,7 @@ import com.hp.bossexpansion.zephyrarch.entity.ZephyrTwisterEntity;
 import com.hp.bossexpansion.zephyrarch.entity.ZephyrarchEntity;
 import com.hp.bossexpansion.zephyrarch.item.DescItem;
 import com.hp.bossexpansion.zephyrarch.item.SovereignGauntletItem;
-import com.hp.bossexpansion.zephyrarch.item.TempestCrestItem;
+import com.hp.bossexpansion.zephyrarch.worldgen.ZephyrCourtStructure;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
@@ -17,11 +17,15 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.Tiers;
+import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 public final class ZephyrarchRegistry {
+    public static final DeferredRegister<StructureType<?>> STRUCTURES = DeferredRegister.create(Registries.STRUCTURE_TYPE, BossExpansion.MOD_ID);
+    public static final DeferredHolder<StructureType<?>, StructureType<ZephyrCourtStructure>> ZEPHYR_COURT =
+            STRUCTURES.register("zephyr_court", () -> () -> ZephyrCourtStructure.CODEC);
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, BossExpansion.MOD_ID);
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, BossExpansion.MOD_ID);
 
@@ -55,9 +59,6 @@ public final class ZephyrarchRegistry {
 
     public static final DeferredHolder<Item, Item> ZEPHYRARCH_SPAWN_EGG = ITEMS.register("zephyrarch_spawn_egg",
             () -> new DeferredSpawnEggItem(ZEPHYRARCH, 0x576C9D, 0x8AE6FF, new Item.Properties()));
-
-    public static final DeferredHolder<Item, Item> TEMPEST_CREST = ITEMS.register("tempest_crest",
-            () -> new TempestCrestItem(new Item.Properties().stacksTo(16).rarity(Rarity.RARE)));
 
     public static final DeferredHolder<Item, Item> ZEPHYR_CORE = ITEMS.register("zephyr_core",
             () -> new DescItem(new Item.Properties().rarity(Rarity.EPIC).fireResistant(), "item.hp_boss_expansion.zephyr_core.desc"));

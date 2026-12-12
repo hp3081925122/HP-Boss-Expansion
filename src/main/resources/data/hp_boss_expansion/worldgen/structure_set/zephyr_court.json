@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "hp_boss_expansion:zephyr_court",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 32,
+    "separation": 14,
+    "salt": 76194023
+  }
+}

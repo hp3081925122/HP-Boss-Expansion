@@ -52,7 +52,6 @@ public final class BossExpansion {
                 output.accept(CindermawRegistry.CINDERMAW_HEART.get());
                 output.accept(CindermawRegistry.CINDERMAW_CHESTPLATE.get());
                 output.accept(CindermawRegistry.CINDERMAW_SPAWN_EGG.get());
-                output.accept(ZephyrarchRegistry.TEMPEST_CREST.get());
                 output.accept(ZephyrarchRegistry.ZEPHYR_CORE.get());
                 output.accept(ZephyrarchRegistry.SOVEREIGN_GAUNTLET.get());
                 output.accept(ZephyrarchRegistry.ZEPHYRARCH_SPAWN_EGG.get());
@@ -72,6 +71,7 @@ public final class BossExpansion {
         CindermawArmorMaterial.MATERIALS.register(modEventBus);
 
         ZephyrarchRegistry.ENTITIES.register(modEventBus);
+        ZephyrarchRegistry.STRUCTURES.register(modEventBus);
         ZephyrarchRegistry.ITEMS.register(modEventBus);
         ZephyrarchSounds.SOUNDS.register(modEventBus);
 
