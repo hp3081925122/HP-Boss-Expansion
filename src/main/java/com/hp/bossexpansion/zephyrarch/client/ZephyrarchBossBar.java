@@ -2,25 +2,20 @@ package com.hp.bossexpansion.zephyrarch.client;
 
 import com.hp.bossexpansion.BossExpansion;
 import com.hp.bossexpansion.zephyrarch.entity.ZephyrarchEntity;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.LerpingBossEvent;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.CustomizeGuiOverlayEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import org.hp.hpslib.render.bossbar.BossBarGaugeTracker;
+import org.hp.hpslib.render.bossbar.HpsBossBar;
+import org.hp.hpslib.render.bossbar.HpsBossBarCanvas;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
-
-@Mod.EventBusSubscriber(modid = BossExpansion.MOD_ID, value = Dist.CLIENT)
+// 罡风君主自定义 Boss 血条：委托 HPSlib 统一分发、残影追踪与跨版本绘制。
+@Mod.EventBusSubscriber(modid = BossExpansion.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ZephyrarchBossBar {
     private static final ResourceLocation TEX = ResourceLocation.fromNamespaceAndPath(BossExpansion.MOD_ID, "textures/gui/zephyrarch_bossbar.png");
     private static final int TW = 256;
@@ -33,114 +28,67 @@ public final class ZephyrarchBossBar {
     private static final int WIN_H = 5;
     private static final int TILE = 128;
 
-    private static final float CHIP_HOLD = 10.0F;
-    private static final float CHIP_SPEED = 0.012F;
-
-    private static final Map<UUID, float[]> STATE = new HashMap<>();
-
     private ZephyrarchBossBar() {
     }
 
     @SubscribeEvent
-    public static void onBossBarRender(CustomizeGuiOverlayEvent.BossEventProgress event) {
-        LerpingBossEvent boss = event.getBossEvent();
-        if (!(boss.getName().getContents() instanceof TranslatableContents tc) || !ZephyrarchEntity.BAR_KEY.equals(tc.getKey())) {
-            return;
-        }
-        event.setCanceled(true);
-        event.setIncrement(H + 11);
+    public static void onClientSetup(FMLClientSetupEvent event) {
+        HpsBossBar.registerByTranslationKey(ZephyrarchEntity.BAR_KEY, ZephyrarchBossBar::render);
+    }
 
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) {
-            return;
-        }
+    private static boolean render(HpsBossBar.Context ctx) {
+        LerpingBossEvent boss = ctx.bossEvent();
+        ctx.setIncrement(H + 11);
 
-        GuiGraphics g = event.getGuiGraphics();
-        float time = mc.level.getGameTime() + mc.getFrameTime();
-        float p = Mth.clamp(boss.getProgress(), 0.0F, 1.0F);
+        HpsBossBarCanvas canvas = ctx.canvas();
+        float time = ctx.renderTimeTicks();
         boolean phase2 = boss.getColor() == BossEvent.BossBarColor.PURPLE;
-        float phaseFlag = phase2 ? 2.0F : 1.0F;
+        BossBarGaugeTracker.Sample sample = ctx.sampleSharedGauge(phase2 ? 2 : 1);
 
-        STATE.values().removeIf(s -> time - s[3] > 200.0F || time < s[3]);
-        float[] s = STATE.computeIfAbsent(boss.getId(), id -> new float[]{p, p, time, time, -100.0F, phaseFlag, -100.0F});
-
-        if (phaseFlag > s[5] + 0.5F) {
-            s[0] = p;
-            s[6] = time;
-        }
-        s[5] = phaseFlag;
-
-        if (p < s[1] - 1.0E-4F) {
-            s[2] = time + CHIP_HOLD;
-            s[4] = time;
-        }
-        if (p >= s[0]) {
-            s[0] = p;
-        } else if (time > s[2]) {
-            float dt = time - Math.max(s[3], s[2]);
-            s[0] = Math.max(p, s[0] - dt * CHIP_SPEED);
-        }
-        s[1] = p;
-        s[3] = time;
-
-        float hurtFlash = 1.0F - Mth.clamp((time - s[4]) / 4.0F, 0.0F, 1.0F);
-        float rebirthFlash = 1.0F - Mth.clamp((time - s[6]) / 18.0F, 0.0F, 1.0F);
-
-        int x = g.guiWidth() / 2 - W / 2;
-        int y = event.getY() + 3;
+        int x = canvas.guiWidth() / 2 - W / 2;
+        int y = ctx.y() + 3;
         int wx = x + WIN_X;
         int wy = y + WIN_Y;
-        int fw = Math.round(WIN_W * p);
-        int cw = Math.round(WIN_W * s[0]);
+        int fw = Math.round(WIN_W * sample.progress());
+        int cw = Math.round(WIN_W * sample.ghostProgress());
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
+        canvas.beginBlend();
 
-        g.blit(TEX, wx, wy, 0, 58, WIN_W, WIN_H, TW, TH);
+        canvas.blit(TEX, wx, wy, 0.0F, 58.0F, WIN_W, WIN_H, TW, TH);
 
         if (cw > fw) {
-            float k = time < s[2] ? 1.0F : 0.76F;
-            g.fill(wx + fw, wy, wx + cw, wy + 1, argb(k, 255, 242, 214));
-            g.fill(wx + fw, wy + 1, wx + cw, wy + 2, argb(k, 246, 154, 76));
-            g.fill(wx + fw, wy + 2, wx + cw, wy + 4, argb(k, 224, 108, 50));
-            g.fill(wx + fw, wy + 4, wx + cw, wy + WIN_H, argb(k, 152, 58, 28));
+            float k = sample.holdingGhost() ? 1.0F : 0.76F;
+            canvas.fill(wx + fw, wy, wx + cw, wy + 1, argb(k, 255, 242, 214));
+            canvas.fill(wx + fw, wy + 1, wx + cw, wy + 2, argb(k, 246, 154, 76));
+            canvas.fill(wx + fw, wy + 2, wx + cw, wy + 4, argb(k, 224, 108, 50));
+            canvas.fill(wx + fw, wy + 4, wx + cw, wy + WIN_H, argb(k, 152, 58, 28));
         }
 
         int scrollOff = phase2 ? (int) (time * 0.85F) % TILE : (int) (time * 0.45F) % TILE;
         int barV = phase2 ? 72 : 65;
-        tile(g, wx, wy, barV, fw, scrollOff);
+        canvas.tileHorizontal(TEX, wx, wy, barV, fw, WIN_H, TILE, scrollOff, TW, TH);
 
-        if (hurtFlash > 0.0F && fw > 0) {
-            g.fill(wx, wy, wx + fw, wy + WIN_H, argb(0.55F * hurtFlash, 236, 254, 255));
+        if (sample.hurtFlash() > 0.0F && fw > 0) {
+            canvas.fill(wx, wy, wx + fw, wy + WIN_H, argb(0.55F * sample.hurtFlash(), 236, 254, 255));
         }
-        if (rebirthFlash > 0.0F && fw > 0) {
-            g.fill(wx, wy, wx + fw, wy + WIN_H, argb(0.68F * rebirthFlash, 255, 246, 184));
+        if (sample.phaseFlash() > 0.0F && fw > 0) {
+            canvas.fill(wx, wy, wx + fw, wy + WIN_H, argb(0.68F * sample.phaseFlash(), 255, 246, 184));
         }
 
         if (fw > 0 && fw < WIN_W) {
             int frame = ((int) (time / (phase2 ? 2.0F : 3.5F))) & 1;
             int edgeU = phase2 ? (frame == 0 ? 152 : 160) : (frame == 0 ? 136 : 144);
-            g.blit(TEX, wx + fw - 2, wy - 2, edgeU, 64, 5, 9, TW, TH);
+            canvas.blit(TEX, wx + fw - 2, wy - 2, edgeU, 64.0F, 5, 9, TW, TH);
         }
 
         int overlayV = phase2 ? 28 : 0;
-        g.blit(TEX, x, y, 0, overlayV, W, H, TW, TH);
+        canvas.blit(TEX, x, y, 0.0F, overlayV, W, H, TW, TH);
 
-        RenderSystem.disableBlend();
+        canvas.endBlend();
 
-        Component name = boss.getName();
         int textColor = phase2 ? 0xFFFFECA6 : 0xFFD6F6FF;
-        g.drawString(mc.font, name, g.guiWidth() / 2 - mc.font.width(name) / 2, event.getY() - 6, textColor, true);
-    }
-
-    private static void tile(GuiGraphics g, int x, int y, int v, int width, int off) {
-        int drawn = 0;
-        while (drawn < width) {
-            int u = Math.floorMod(off + drawn, TILE);
-            int w = Math.min(TILE - u, width - drawn);
-            g.blit(TEX, x + drawn, y, u, v, w, WIN_H, TW, TH);
-            drawn += w;
-        }
+        canvas.drawCenteredText(boss.getName(), canvas.guiWidth() / 2, ctx.y() - 6, textColor, true);
+        return true;
     }
 
     private static int argb(float a, int r, int g, int b) {
