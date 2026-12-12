@@ -4,7 +4,6 @@ import com.hp.bossexpansion.BossExpansion;
 import com.hp.bossexpansion.gildedtyrant.entity.GildedObeliskEntity;
 import com.hp.bossexpansion.gildedtyrant.entity.GildedTyrantEntity;
 import com.hp.bossexpansion.gildedtyrant.entity.ThrownGreataxeEntity;
-import com.hp.bossexpansion.gildedtyrant.item.BastionEdictItem;
 import com.hp.bossexpansion.gildedtyrant.item.GildedGreataxeItem;
 import com.hp.bossexpansion.zephyrarch.item.DescItem;
 import net.minecraft.core.registries.Registries;
@@ -48,9 +47,6 @@ public final class GildedTyrantRegistry {
 
     public static final DeferredHolder<Item, Item> GILDED_TYRANT_SPAWN_EGG = ITEMS.register("gilded_tyrant_spawn_egg",
             () -> new DeferredSpawnEggItem(GILDED_TYRANT, 0xC78B6B, 0xFAD241, new Item.Properties()));
-
-    public static final DeferredHolder<Item, Item> BASTION_EDICT = ITEMS.register("bastion_edict",
-            () -> new BastionEdictItem(new Item.Properties().stacksTo(16).rarity(Rarity.RARE).fireResistant()));
 
     public static final DeferredHolder<Item, Item> GILDED_CORE = ITEMS.register("gilded_core",
             () -> new DescItem(new Item.Properties().rarity(Rarity.EPIC).fireResistant(), "item.hp_boss_expansion.gilded_core.desc"));

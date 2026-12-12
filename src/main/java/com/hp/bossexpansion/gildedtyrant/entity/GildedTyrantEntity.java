@@ -38,6 +38,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -88,6 +90,10 @@ public final class GildedTyrantEntity extends Monster implements GeoEntity, Cric
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String NBT_CONFIG_APPLIED = "ConfigAttributesApplied";
     private static final String NBT_PHASE2 = "Phase2Triggered";
+    private static final String NBT_BASTION = "GildedBastionBound";
+    // 战殿两侧有楼梯和立柱，给冲锋和跃击留出碰撞余量。
+    private static final double HALL_LIMIT = 14.5D;
+    private Vec3 hallCenter;
 
     private static final EntityDataAccessor<Integer> DATA_ATTACK = SynchedEntityData.defineId(GildedTyrantEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_ATTACK_SERIAL = SynchedEntityData.defineId(GildedTyrantEntity.class, EntityDataSerializers.INT);
@@ -250,7 +256,12 @@ public final class GildedTyrantEntity extends Monster implements GeoEntity, Cric
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new TyrantCombatGoal(this));
-        this.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.75D));
+        this.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.75D) {
+            @Override
+            public boolean canUse() {
+                return hallCenter == null && super.canUse();
+            }
+        });
         this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 12.0F));
         this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
 
@@ -450,8 +461,32 @@ public final class GildedTyrantEntity extends Monster implements GeoEntity, Cric
         }
     }
 
+    private Vec3 insideHall(Vec3 pos) {
+        if (hallCenter == null) return pos;
+        double x = Mth.clamp(pos.x, hallCenter.x - HALL_LIMIT, hallCenter.x + HALL_LIMIT);
+        double z = Mth.clamp(pos.z, hallCenter.z - HALL_LIMIT, hallCenter.z + HALL_LIMIT);
+        return new Vec3(x, pos.y, z);
+    }
+
+    @Override
+    public void move(MoverType type, Vec3 movement) {
+        if (hallCenter != null && !level().isClientSide) {
+            movement = insideHall(position().add(movement)).subtract(position());
+        }
+        super.move(type, movement);
+    }
+
     @Override
     public void tick() {
+        if (hallCenter != null && !level().isClientSide && isAlive()
+                && (Math.abs(getX() - hallCenter.x) > HALL_LIMIT + 0.5D
+                || Math.abs(getZ() - hallCenter.z) > HALL_LIMIT + 0.5D
+                || getY() < hallCenter.y - 2 || getY() >= hallCenter.y + 15)) {
+            getNavigation().stop();
+            teleportTo(hallCenter.x, hallCenter.y, hallCenter.z);
+            setDeltaMovement(Vec3.ZERO);
+            resetFallDistance();
+        }
         super.tick();
 
         if (this.level().isClientSide) {
@@ -467,6 +502,11 @@ public final class GildedTyrantEntity extends Monster implements GeoEntity, Cric
         if (curTarget != null && !canAffectVictim(curTarget)) {
             LOGGER.debug("GildedTyrant [id={}] cleared invalid or summoned target {}", this.getId(), curTarget.getType());
             super.setTarget(null);
+            getNavigation().stop();
+        }
+        if (hallCenter != null && getTarget() == null && getAttack() == GildedTyrantAttack.NONE
+                && tickCount % 20 == 0 && position().distanceToSqr(hallCenter) > 4.0D) {
+            getNavigation().moveTo(hallCenter.x, hallCenter.y, hallCenter.z, 1.0D);
         }
 
         if (this.tickCount % 10 == 0) {
@@ -669,6 +709,12 @@ public final class GildedTyrantEntity extends Monster implements GeoEntity, Cric
 
     public boolean canAffectVictim(LivingEntity entity) {
         if (entity == null || entity == this || !entity.isAlive() || entity instanceof ArmorStand || entity instanceof GildedTyrantEntity) {
+            return false;
+        }
+        if (hallCenter != null && (entity instanceof AbstractPiglin
+                || Math.abs(entity.getX() - hallCenter.x) > 19.5D
+                || Math.abs(entity.getZ() - hallCenter.z) > 19.5D
+                || entity.getY() < hallCenter.y - 1 || entity.getY() >= hallCenter.y + 15)) {
             return false;
         }
         if (isOwnedSummon(entity)) {
@@ -943,9 +989,9 @@ public final class GildedTyrantEntity extends Monster implements GeoEntity, Cric
         if (t <= 9) {
             faceCurrentTarget();
             if (target != null) {
-                this.leapDest = snapToGround(level, target.position());
+                this.leapDest = snapToGround(level, insideHall(target.position()));
             } else {
-                this.leapDest = snapToGround(level, position().add(forward().scale(8.0D)));
+                this.leapDest = snapToGround(level, insideHall(position().add(forward().scale(8.0D))));
             }
         } else if (t == 10) {
             Vec3 to = this.leapDest.subtract(position());
@@ -1517,11 +1563,23 @@ public final class GildedTyrantEntity extends Monster implements GeoEntity, Cric
         super.addAdditionalSaveData(tag);
         tag.putBoolean(NBT_CONFIG_APPLIED, this.configAttributesApplied);
         tag.putBoolean(NBT_PHASE2, this.phase2Triggered);
+        if (hallCenter != null) {
+            tag.putBoolean(NBT_BASTION, true);
+            tag.putDouble("HallX", hallCenter.x);
+            tag.putDouble("HallY", hallCenter.y);
+            tag.putDouble("HallZ", hallCenter.z);
+        }
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        hallCenter = null;
+        if (tag.getBoolean(NBT_BASTION)) {
+            hallCenter = tag.contains("HallX") && tag.contains("HallY") && tag.contains("HallZ")
+                    ? new Vec3(tag.getDouble("HallX"), tag.getDouble("HallY"), tag.getDouble("HallZ"))
+                    : position();
+        }
         this.configAttributesApplied = tag.getBoolean(NBT_CONFIG_APPLIED);
         this.phase2Triggered = tag.getBoolean(NBT_PHASE2);
         this.entityData.set(DATA_PHASE2, this.phase2Triggered);

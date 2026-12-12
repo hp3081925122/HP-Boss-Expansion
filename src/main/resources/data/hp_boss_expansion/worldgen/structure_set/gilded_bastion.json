@@ -1,0 +1,18 @@
+{
+  "structures": [
+    {
+      "structure": "hp_boss_expansion:gilded_bastion",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 36,
+    "separation": 16,
+    "salt": 81726619,
+    "exclusion_zone": {
+      "other_set": "minecraft:nether_complexes",
+      "chunk_count": 5
+    }
+  }
+}

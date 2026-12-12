@@ -55,7 +55,6 @@ public final class BossExpansion {
                 output.accept(ZephyrarchRegistry.ZEPHYR_CORE.get());
                 output.accept(ZephyrarchRegistry.SOVEREIGN_GAUNTLET.get());
                 output.accept(ZephyrarchRegistry.ZEPHYRARCH_SPAWN_EGG.get());
-                output.accept(GildedTyrantRegistry.BASTION_EDICT.get());
                 output.accept(GildedTyrantRegistry.GILDED_CORE.get());
                 output.accept(GildedTyrantRegistry.GILDED_GREATAXE.get());
                 output.accept(GildedTyrantRegistry.GILDED_TYRANT_SPAWN_EGG.get());
