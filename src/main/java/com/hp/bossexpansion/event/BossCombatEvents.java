@@ -14,6 +14,7 @@ import net.minecraft.world.entity.TraceableEntity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
@@ -26,6 +27,19 @@ public final class BossCombatEvents {
     public static final String NBT_ANTI_HEAL_UNTIL = "hp_boss_anti_heal_until";
 
     private BossCombatEvents() {
+    }
+
+    // 拦截直接指定的首领目标，保留原有仇恨，允许正常清空目标。
+    @SubscribeEvent
+    public static void onBossChangeTarget(LivingChangeTargetEvent event) {
+        if (!(event.getEntity() instanceof CricketBoss)) {
+            return;
+        }
+        LivingEntity target = event.getNewAboutToBeSetTarget();
+        if (target instanceof CricketBoss) {
+            event.setCanceled(true);
+            LOGGER.debug("Blocked boss targeting another boss: {} -> {}", event.getEntity().getType(), target.getType());
+        }
     }
 
     public static void applyAntiHealIfEligible(Entity attacker, LivingEntity victim) {
