@@ -107,6 +107,7 @@ public final class CindermawEntity extends Monster implements GeoEntity, Cricket
     private boolean configAttributesApplied;
     private boolean bypassKillInProgress;
     private int clientLastAttackKey = Integer.MIN_VALUE;
+    private boolean clientRoarPlaying;
     private float clientAttackAge;
 
     public CindermawEntity(EntityType<? extends CindermawEntity> type, Level level) {
@@ -160,6 +161,17 @@ public final class CindermawEntity extends Monster implements GeoEntity, Cricket
 
     private void tickClientAttackClock() {
         CindermawAttack atk = getAttack();
+        // 同一段转阶段只在进入时启动一次，退出时释放末帧，不重播。
+        boolean roaring = atk == CindermawAttack.ROAR && !isDeadOrDying();
+        if (roaring != clientRoarPlaying) {
+            clientRoarPlaying = roaring;
+            if (roaring) {
+                triggerAnim("main", CindermawAttack.ROAR.anim);
+            } else {
+                stopTriggeredAnim("main", CindermawAttack.ROAR.anim);
+            }
+            LOGGER.debug("Cindermaw [id={}] phase roar playing={}, serial={}", getId(), roaring, entityData.get(ATTACK_START));
+        }
         if (atk == CindermawAttack.NONE) {
             clientLastAttackKey = Integer.MIN_VALUE;
             clientAttackAge = 0.0F;
@@ -225,6 +237,7 @@ public final class CindermawEntity extends Monster implements GeoEntity, Cricket
         leapAirborne = false;
         setDeltaMovement(Vec3.ZERO);
         startAttack(CindermawAttack.ROAR);
+        LOGGER.debug("Cindermaw [id={}] entered phase two, serial={}", getId(), attackSerial);
     }
 
     // 追击、索敌与闲逛
@@ -235,7 +248,7 @@ public final class CindermawEntity extends Monster implements GeoEntity, Cricket
         goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.7D));
         goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 20.0F));
         goalSelector.addGoal(9, new RandomLookAroundGoal(this));
-        targetSelector.addGoal(1, new HurtByTargetGoal(this));
+        targetSelector.addGoal(1, new HurtByTargetGoal(this, CricketBoss.class));
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
         targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false, target -> CricketBoss.isValidCricketTarget(this, target)));
     }
@@ -445,7 +458,8 @@ public final class CindermawEntity extends Monster implements GeoEntity, Cricket
             applyLockedYaw();
         }
 
-        if (!attack.anim.isEmpty()) {
+        // 咆哮由客户端根据同步的技能状态播放，避免另发动画触发包。
+        if (attack != CindermawAttack.ROAR && !attack.anim.isEmpty()) {
             triggerAnim("main", attack.anim);
         }
         if (attack.weight > 0) {
@@ -814,10 +828,8 @@ public final class CindermawEntity extends Monster implements GeoEntity, Cricket
         playSound(SoundEvents.FIRECHARGE_USE, 2.5F, 0.4F);
     }
 
-    // 咆哮热浪：推开周围目标并进入二阶段
+    // 转阶段已在重生时完成，第 26 刻只结算咆哮热浪。
     private void roarBurst() {
-        entityData.set(PHASE2, true);
-        bossEvent.setColor(BossEvent.BossBarColor.YELLOW);
         for (LivingEntity victim : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(8.0, 3.0, 8.0))) {
             if (!canHarm(victim) || victim.distanceTo(this) > 9.0) {
                 continue;
@@ -879,7 +891,8 @@ public final class CindermawEntity extends Monster implements GeoEntity, Cricket
     @Override
     public void die(DamageSource source) {
         super.die(source);
-        if (!level().isClientSide) {
+        // 死亡事件可能已被二阶段重生取消，此时保留咆哮状态。
+        if (!level().isClientSide && this.dead) {
             entityData.set(ATTACK, 0);
             triggerAnim("main", "death");
             playSound(SoundEvents.RAVAGER_DEATH, 3.0F, 0.5F);
@@ -990,7 +1003,7 @@ public final class CindermawEntity extends Monster implements GeoEntity, Cricket
                 .triggerableAnim("leap", RawAnimation.begin().thenPlay("animation.cindermaw.leap").thenLoop("animation.cindermaw.leap_air"))
                 .triggerableAnim("leap_land", RawAnimation.begin().thenPlay("animation.cindermaw.leap_land"))
                 .triggerableAnim("nova", RawAnimation.begin().thenPlay("animation.cindermaw.nova"))
-                .triggerableAnim("roar", RawAnimation.begin().thenPlay("animation.cindermaw.roar"))
+                .triggerableAnim("roar", RawAnimation.begin().thenPlayAndHold("animation.cindermaw.roar"))
                 .triggerableAnim("death", RawAnimation.begin().thenPlayAndHold("animation.cindermaw.death")));
         controllers.add(new AnimationController<>(this, "flames", 0, this::flameState));
     }
