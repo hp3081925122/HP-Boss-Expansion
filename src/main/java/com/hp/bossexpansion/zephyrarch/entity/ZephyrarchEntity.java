@@ -195,7 +195,7 @@ public final class ZephyrarchEntity extends Monster implements GeoEntity, Cricke
         this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 24.0F));
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
 
-        this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
+        this.targetSelector.addGoal(1, new HurtByTargetGoal(this, CricketBoss.class));
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
         this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false, this::isValidCricketTarget));
     }
@@ -204,7 +204,7 @@ public final class ZephyrarchEntity extends Monster implements GeoEntity, Cricke
         if (!BossExpansionConfig.CRICKET_MODE_ENABLED.get()) {
             return false;
         }
-        if (candidate == this || candidate instanceof Player || candidate instanceof ZephyrarchEntity || candidate instanceof ArmorStand) {
+        if (candidate == this || candidate instanceof Player || candidate instanceof CricketBoss || candidate instanceof ArmorStand) {
             return false;
         }
         return candidate.isAlive() && candidate.attackable() && !this.isAlliedTo(candidate);

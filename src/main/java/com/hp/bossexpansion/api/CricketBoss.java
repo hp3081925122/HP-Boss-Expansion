@@ -38,8 +38,8 @@ public interface CricketBoss {
         if (target == null || target == self || !target.isAlive() || target instanceof Player || target instanceof ArmorStand) {
             return false;
         }
-        // 排除同类首领与自身召唤物，防止首领锁死自身金碑或同类空挥
-        if (target.getType() == self.getType()) {
+        // 斗蛐蛐模式下也排除本模组的所有首领和自身召唤物。
+        if (target instanceof CricketBoss) {
             return false;
         }
         if (self instanceof CricketBoss boss && boss.isOwnedSummon(target)) {
