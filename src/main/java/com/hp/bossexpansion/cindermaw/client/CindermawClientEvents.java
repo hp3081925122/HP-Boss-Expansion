@@ -37,9 +37,10 @@ public final class CindermawClientEvents {
 
     public static GeoRenderProvider createPauldronRenderProvider() {
         return new GeoRenderProvider() {
-            private CindermawPauldronRenderer renderer;
+            private CindermawPauldronRenderer<?> renderer;
 
             @Override
+            @SuppressWarnings("rawtypes")
             public GeoArmorRenderer<?, ?> getGeoArmorRenderer(ItemStack itemStack, EquipmentSlot equipmentSlot) {
                 if (this.renderer == null) {
                     this.renderer = new CindermawPauldronRenderer();

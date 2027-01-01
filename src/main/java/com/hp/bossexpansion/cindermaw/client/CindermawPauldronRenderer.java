@@ -6,71 +6,41 @@ import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.layer.builtin.AutoGlowingGeoLayer;
 import com.hp.bossexpansion.BossExpansion;
 import com.hp.bossexpansion.cindermaw.item.CindermawPauldronItem;
+import com.mojang.logging.LogUtils;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
+import org.slf4j.Logger;
 
-// 熔渊重炮肩甲三维护甲渲染器，附带熔岩脉络与炉心自发光层
-public final class CindermawPauldronRenderer extends GeoArmorRenderer<CindermawPauldronItem, CindermawPauldronRenderer.State> {
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+// 熔渊重炮肩甲三维护甲渲染器，直接复用穿戴者原版 HumanoidRenderState（由 GeckoLib 混入 GeoRenderState），避免自定义子类强转崩溃
+public final class CindermawPauldronRenderer<R extends HumanoidRenderState & GeoRenderState>
+        extends GeoArmorRenderer<CindermawPauldronItem, R> {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Set<String> LOGGED_STATE_CLASSES = ConcurrentHashMap.newKeySet();
+
     public CindermawPauldronRenderer() {
         super(new Model());
         this.withRenderLayer(new AutoGlowingGeoLayer<>(this));
     }
 
     @Override
-    public State createRenderState(CindermawPauldronItem animatable, RenderData renderData) {
-        return new State();
-    }
-
-    @Override
-    public void captureDefaultRenderState(CindermawPauldronItem animatable, RenderData renderData, State state, float partialTick) {
-        super.captureDefaultRenderState(animatable, renderData, state, partialTick);
+    public void addRenderData(CindermawPauldronItem animatable, RenderData renderData, R state, float partialTick) {
         LivingEntity wearer = renderData.entity();
-        state.addGeckolibData(CindermawPauldronItem.IS_CHARGING, wearer != null && PauldronClientController.isEntityCharging(wearer.getId()));
-    }
-
-    public static final class State extends HumanoidRenderState implements GeoRenderState {
-    private final java.util.Map<com.geckolib.constant.dataticket.DataTicket<?>, Object> geckolibData = new java.util.HashMap<>();
-
-    @Override
-    public java.util.Map<com.geckolib.constant.dataticket.DataTicket<?>, Object> getDataMap() {
-        return geckolibData;
-    }
-
-    @Override
-    public <D> void addGeckolibData(com.geckolib.constant.dataticket.DataTicket<D> ticket, D data) {
-        geckolibData.put(ticket, data);
-    }
-
-    @Override
-    public boolean hasGeckolibData(com.geckolib.constant.dataticket.DataTicket<?> ticket) {
-        return geckolibData.containsKey(ticket);
-    }
-
-    @Override
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    public <D> D getGeckolibData(com.geckolib.constant.dataticket.DataTicket<D> ticket) {
-        Object stored = geckolibData.get(ticket);
-        if (stored != null) {
-            return (D) stored;
+        boolean charging = wearer != null && PauldronClientController.isEntityCharging(wearer.getId());
+        String stateClassName = state.getClass().getName();
+        if (LOGGED_STATE_CLASSES.add(stateClassName)) {
+            LOGGER.debug(
+                    "[CindermawPauldronRenderer] Captured armor render state: stateClass={}, slot={}, wearer={}, charging={}",
+                    stateClassName,
+                    renderData.slot(),
+                    wearer != null ? wearer.getType().toShortString() : "null",
+                    charging
+            );
         }
-        if (ticket instanceof com.geckolib.constant.dataticket.OverridingDataTicket overriding && overriding.canExtractFrom(this)) {
-            return (D) overriding.extractFrom(overriding.getOverriddenClass().cast(this));
-        }
-        return null;
-    }
-
-    @Override
-    public <D> D getOrDefaultGeckolibData(com.geckolib.constant.dataticket.DataTicket<D> ticket, D fallback) {
-        D value = getGeckolibData(ticket);
-        return value != null ? value : fallback;
-    }
-
-    @Override
-    public <D> D getOrDefaultGeckolibData(com.geckolib.constant.dataticket.DataTicket<D> ticket, java.util.function.Supplier<D> fallback) {
-        D value = getGeckolibData(ticket);
-        return value != null ? value : fallback.get();
-    }
+        state.addGeckolibData(CindermawPauldronItem.IS_CHARGING, charging);
     }
 
     private static final class Model extends GeoModel<CindermawPauldronItem> {
